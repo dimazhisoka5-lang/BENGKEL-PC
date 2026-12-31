@@ -33,7 +33,7 @@ jobs:
           Set-ItemProperty -Path $k -Name AllowDevelopmentWithoutDevLicense -Value 1
           $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin" -Recurse -Filter signtool.exe | Where-Object { $_.FullName -match "x64" } | Sort-Object FullName -Descending | Select-Object -First 1
           Write-Host "signtool: $($signtool.FullName) thumbprint: $($cert.Thumbprint)"
-          & $signtool.FullName sign /fd SHA256 /sha1 $cert.Thumbprint .\MuseClone-Red_7.19.0.0_x64.msix
+          & $signtool.FullName sign /sm /fd SHA256 /sha1 $cert.Thumbprint .\MuseClone-Red_7.19.0.0_x64.msix
           if ($LASTEXITCODE -ne 0) { throw "signtool gagal $LASTEXITCODE" }
       - name: Instal framework + klon
         shell: pwsh
