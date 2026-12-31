@@ -1,0 +1,61 @@
+name: test-mod
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  install-test-mod:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unduh paket resmi Muse dari Store (FE3)
+        shell: pwsh
+        run: |
+          curl.exe -sL https://raw.githubusercontent.com/Dj0ulo/ms-store-download/main/ms_store_download.py -o ms_store_download.py
+          $h = (Get-FileHash ms_store_download.py -Algorithm SHA256).Hash.ToLower()
+          Write-Host "ms_store_download.py sha256=$h"
+          if ($h -ne "ad70f13081c0be91c1d0c52b3d125f4074b2fb7f123d04154f74e754dd122149") { throw "hash script berubah, berhenti" }
+          python ms_store_download.py 9PPFK9B2FP5M --architecture x64 --all-packages --download downloads
+          Get-ChildItem downloads | Format-Table Name, Length
+      - name: Rakit klon lalu mod AMOLED (resep laporan bedah)
+        shell: pwsh
+        run: |
+          python build_clone.py downloads
+          python build_mod.py MuseClone-Red_x64.msix MuseClone-Red-Mod_7.19.0.1_x64.msix clone-cert.pem clone-key.pem
+      - name: Percaya cert + sideloading
+        shell: pwsh
+        run: |
+          Import-Certificate -FilePath clone-cert.pem -CertStoreLocation Cert:\LocalMachine\TrustedPeople
+          Import-Certificate -FilePath clone-cert.pem -CertStoreLocation Cert:\LocalMachine\Root
+          $k = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock"
+          New-Item -Path $k -Force | Out-Null
+          Set-ItemProperty -Path $k -Name AllowAllTrustedApps -Value 1
+          Set-ItemProperty -Path $k -Name AllowDevelopmentWithoutDevLicense -Value 1
+      - name: Instal framework + mod
+        shell: pwsh
+        run: |
+          $fw = Get-ChildItem downloads -Filter "*WindowsAppRuntime*x64*" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($fw) { Write-Host "framework: $($fw.Name)"; Add-AppxPackage -Path $fw.FullName -ErrorAction Continue }
+          Add-AppxPackage -Path .\MuseClone-Red-Mod_7.19.0.1_x64.msix -Verbose
+      - name: Verifikasi mod terdaftar + label + AMOLED di file terinstal
+        shell: pwsh
+        run: |
+          $pkg = Get-AppxPackage -Name Red.MuseClone
+          if (-not $pkg) { throw "Red.MuseClone TIDAK terdaftar" }
+          $pkg | Format-List Name, Version, PackageFamilyName, InstallLocation, Status
+          if ($pkg.Version -ne "7.19.0.1") { throw "versi bukan 7.19.0.1" }
+          $man = Get-Content (Join-Path $pkg.InstallLocation "AppxManifest.xml") -Raw
+          if ($man -notmatch "Muse Clone \(Red\) Mod") { throw "label Mod tidak ada di manifest terinstal" }
+          Write-Host "label Mod OK"
+          $html = Join-Path $pkg.InstallLocation "Embed\hatch\index.html"
+          $hit = Select-String -Path $html -Pattern "red-amoled-mod" -SimpleMatch
+          if (-not $hit) { throw "penanda AMOLED tidak ada di UI terinstal" }
+          Write-Host "AMOLED marker OK"
+          $proto = Get-ItemProperty "HKLM:\SOFTWARE\Classes\hatchred" -ErrorAction SilentlyContinue
+          Write-Host "protokol hatchred: $($proto.'(default)')"
+          Start-Process "explorer.exe" -ArgumentList "shell:AppsFolder\$($pkg.PackageFamilyName)!App"
+          Start-Sleep -Seconds 12
+          $procs = Get-Process | Where-Object { $_.ProcessName -like "Muse*" -or $_.ProcessName -like "*webview*" }
+          $procs | Format-Table ProcessName, Id, Path
+          if (-not $procs) { Write-Host "WARN: tidak ada proses Muse hidup sesudah launch" }
+          $procs | Stop-Process -Force -ErrorAction SilentlyContinue
+          Write-Host "VERDICT: mod terinstal + terdaftar (login belum dites)"
