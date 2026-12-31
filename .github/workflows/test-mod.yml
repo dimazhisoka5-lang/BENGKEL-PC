@@ -10,8 +10,8 @@ jobs:
       - name: Unduh paket mod + cert dari Drive, framework dari Store
         shell: pwsh
         run: |
-          curl.exe -sL "https://drive.google.com/uc?export=download&id=1XIiVYhJ8qdrI9wUUgXI7X-6SZSGYO1ns" -o MuseClone-Red-Mod_7.19.0.1_x64.msix
-          curl.exe -sL "https://drive.google.com/uc?export=download&id=1AhVwMuM9OEkDIG_-fZwBYTjfBZ3hYxLT" -o clone-cert.pem
+          curl.exe -sL "https://drive.usercontent.google.com/download?id=1XIiVYhJ8qdrI9wUUgXI7X-6SZSGYO1ns&export=download&confirm=t" -o MuseClone-Red-Mod_7.19.0.1_x64.msix
+          curl.exe -sL "https://drive.usercontent.google.com/download?id=1AhVwMuM9OEkDIG_-fZwBYTjfBZ3hYxLT&export=download&confirm=t" -o clone-cert.pem
           $md5 = (Get-FileHash MuseClone-Red-Mod_7.19.0.1_x64.msix -Algorithm MD5).Hash.ToLower()
           Write-Host "mod md5=$md5 ukuran=$((Get-Item MuseClone-Red-Mod_7.19.0.1_x64.msix).Length)"
           if ($md5 -ne "5469f567857d162e1e0c39b40747851a") { throw "MD5 mod tidak cocok" }
