@@ -1,0 +1,49 @@
+name: test-musehub-clone
+on:
+  push:
+    paths: [".github/workflows/test-musehub-clone.yml", "musehub_clone_patch.py"]
+  workflow_dispatch:
+jobs:
+  clone:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unduh MuseHub portable resmi v3.19.0 + verifikasi SHA-256
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/andikachr/muse-hub-releases/releases/download/v3.19.0/MuseHub-Windows-v3.19.0-portable.exe -OutFile ori.exe
+          $h=(Get-FileHash ori.exe -Algorithm SHA256).Hash.ToLower()
+          Write-Host "SHA256=$h"
+          if ($h -ne "a0b5678685162d6aee680e181621075dad6ecaef65522bcda914d073c3fa8ed9") { throw "hash tidak cocok rilis resmi" }
+      - name: Rakit klon (patch mutex + env data + tray)
+        shell: pwsh
+        run: |
+          python musehub_clone_patch.py ori.exe MuseHub-Clone-Red.exe
+          Get-FileHash MuseHub-Clone-Red.exe -Algorithm SHA256
+      - name: Cek WebView2 runtime
+        shell: pwsh
+        run: |
+          $k="HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+          if (Test-Path $k) { Write-Host "WebView2=" (Get-ItemProperty $k).pv } else { Write-Host "WebView2 TIDAK ADA" }
+      - name: Jalankan ori + klon berdampingan, folder data terpisah
+        shell: pwsh
+        run: |
+          $env:MUSEHUB_DATA_DIR="$PWD\data-ori"
+          $ori=Start-Process .\ori.exe -PassThru
+          Start-Sleep 8
+          $env:REDCLONE_DATA_DI="$PWD\data-clone"
+          Remove-Item Env:MUSEHUB_DATA_DIR
+          $clone=Start-Process .\MuseHub-Clone-Red.exe -PassThru
+          Start-Sleep 12
+          Write-Host "ORI pid=$($ori.Id) exited=$($ori.HasExited)"
+          Write-Host "CLONE pid=$($clone.Id) exited=$($clone.HasExited)"
+          Get-Process ori,MuseHub-Clone-Red,msedgewebview2 -ErrorAction SilentlyContinue | Format-Table Id,ProcessName,MainWindowTitle -AutoSize
+          Write-Host "--- data-ori ---"; if (Test-Path data-ori) { Get-ChildItem data-ori -Recurse -Depth 2 | Select-Object -First 30 FullName } else { Write-Host "KOSONG" }
+          Write-Host "--- data-clone ---"; if (Test-Path data-clone) { Get-ChildItem data-clone -Recurse -Depth 2 | Select-Object -First 30 FullName } else { Write-Host "KOSONG" }
+          Write-Host "--- LOCALAPPDATA MuseHub-ish ---"
+          Get-ChildItem $env:LOCALAPPDATA -Directory | Where-Object Name -match 'muse|gege|red' | Select-Object Name,LastWriteTime
+          $ok = (-not $ori.HasExited) -and (-not $clone.HasExited)
+          Stop-Process -Id $ori.Id,$clone.Id -Force -ErrorAction SilentlyContinue
+          if (-not $ok) { throw "ori/klon tidak hidup berdampingan" }
+          Write-Host "BERDAMPINGAN OK"
