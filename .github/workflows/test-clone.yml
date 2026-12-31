@@ -10,8 +10,8 @@ jobs:
       - name: Unduh paket klon + cert dari Drive, framework dari Store
         shell: pwsh
         run: |
-          curl.exe -sL "https://drive.google.com/uc?export=download&id=1jFeyI-4q1CigMBZYIEkqHg2hGtifTM7q" -o MuseClone-Red_7.19.0.0_x64.msix
-          curl.exe -sL "https://drive.google.com/uc?export=download&id=1AhVwMuM9OEkDIG_-fZwBYTjfBZ3hYxLT" -o clone-cert.pem
+          curl.exe -sL "https://drive.usercontent.google.com/download?id=1jFeyI-4q1CigMBZYIEkqHg2hGtifTM7q&export=download&confirm=t" -o MuseClone-Red_7.19.0.0_x64.msix
+          curl.exe -sL "https://drive.usercontent.google.com/download?id=1AhVwMuM9OEkDIG_-fZwBYTjfBZ3hYxLT&export=download&confirm=t" -o clone-cert.pem
           $md5 = (Get-FileHash MuseClone-Red_7.19.0.0_x64.msix -Algorithm MD5).Hash.ToLower()
           Write-Host "klon md5=$md5 ukuran=$((Get-Item MuseClone-Red_7.19.0.0_x64.msix).Length)"
           if ($md5 -ne "855c3448bf2e1084fe32640b7cd20a37") { throw "MD5 klon tidak cocok" }
