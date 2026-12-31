@@ -31,6 +31,13 @@ jobs:
           New-Item -Path $k -Force | Out-Null
           Set-ItemProperty -Path $k -Name AllowAllTrustedApps -Value 1
           Set-ItemProperty -Path $k -Name AllowDevelopmentWithoutDevLicense -Value 1
+          python -c "import zipfile; zipfile.ZipFile('.\\MuseClone-Red-Mod_7.19.0.1_x64.msix').extractall('pkgdir')"
+          Remove-Item pkgdir\AppxSignature.p7x, pkgdir\AppxBlockMap.xml -ErrorAction SilentlyContinue
+          Remove-Item pkgdir\AppxMetadata\CodeIntegrity.cat -ErrorAction SilentlyContinue
+          $makeappx = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin" -Recurse -Filter makeappx.exe | Where-Object { $_.FullName -match "x64" } | Sort-Object FullName -Descending | Select-Object -First 1
+          Write-Host "makeappx: $($makeappx.FullName)"
+          & $makeappx.FullName pack /d pkgdir /p .\MuseClone-Red-Mod_7.19.0.1_x64.msix /o
+          if ($LASTEXITCODE -ne 0) { throw "makeappx gagal $LASTEXITCODE" }
           $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin" -Recurse -Filter signtool.exe | Where-Object { $_.FullName -match "x64" } | Sort-Object FullName -Descending | Select-Object -First 1
           Write-Host "signtool: $($signtool.FullName) thumbprint: $($cert.Thumbprint)"
           & $signtool.FullName sign /sm /fd SHA256 /sha1 $cert.Thumbprint .\MuseClone-Red-Mod_7.19.0.1_x64.msix
