@@ -14,7 +14,7 @@ jobs:
           $h = (Get-FileHash ms_store_download.py -Algorithm SHA256).Hash.ToLower()
           Write-Host "ms_store_download.py sha256=$h"
           if ($h -ne "ad70f13081c0be91c1d0c52b3d125f4074b2fb7f123d04154f74e754dd122149") { throw "hash script berubah, berhenti" }
-          python ms_store_download.py 9PPFK9B2FP5M --architecture neutral --download downloads
+          python ms_store_download.py 9PPFK9B2FP5M --architecture x64 --download downloads
           python ms_store_download.py 9PPFK9B2FP5M --architecture x64 --all-packages --download downloads
           Get-ChildItem downloads | Format-Table Name, Length
       - name: Rakit klon lalu mod AMOLED (resep laporan bedah)
