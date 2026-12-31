@@ -7,19 +7,19 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Unduh paket resmi Muse dari Store (FE3)
+      - name: Unduh paket klon + cert dari Drive, framework dari Store
         shell: pwsh
         run: |
+          curl.exe -sL "https://drive.google.com/uc?export=download&id=1jFeyI-4q1CigMBZYIEkqHg2hGtifTM7q" -o MuseClone-Red_7.19.0.0_x64.msix
+          curl.exe -sL "https://drive.google.com/uc?export=download&id=1AhVwMuM9OEkDIG_-fZwBYTjfBZ3hYxLT" -o clone-cert.pem
+          $md5 = (Get-FileHash MuseClone-Red_7.19.0.0_x64.msix -Algorithm MD5).Hash.ToLower()
+          Write-Host "klon md5=$md5 ukuran=$((Get-Item MuseClone-Red_7.19.0.0_x64.msix).Length)"
+          if ($md5 -ne "855c3448bf2e1084fe32640b7cd20a37") { throw "MD5 klon tidak cocok" }
           curl.exe -sL https://raw.githubusercontent.com/Dj0ulo/ms-store-download/main/ms_store_download.py -o ms_store_download.py
           $h = (Get-FileHash ms_store_download.py -Algorithm SHA256).Hash.ToLower()
-          Write-Host "ms_store_download.py sha256=$h"
           if ($h -ne "ad70f13081c0be91c1d0c52b3d125f4074b2fb7f123d04154f74e754dd122149") { throw "hash script berubah, berhenti" }
-          python ms_store_download.py 9PPFK9B2FP5M --architecture x64 --download downloads
           python ms_store_download.py 9PPFK9B2FP5M --architecture x64 --all-packages --download downloads
-          Get-ChildItem downloads | Format-Table Name, Length
-      - name: Rakit klon (resep laporan bedah)
-        shell: pwsh
-        run: python build_clone.py downloads
+          Get-ChildItem downloads -ErrorAction SilentlyContinue | Format-Table Name, Length
       - name: Percaya cert + sideloading
         shell: pwsh
         run: |
@@ -31,9 +31,9 @@ jobs:
       - name: Instal framework + klon
         shell: pwsh
         run: |
-          $fw = Get-ChildItem downloads -Filter "*WindowsAppRuntime*x64*" | Select-Object -First 1
+          $fw = Get-ChildItem downloads -Filter "*WindowsAppRuntime*x64*" -ErrorAction SilentlyContinue | Select-Object -First 1
           if ($fw) { Write-Host "framework: $($fw.Name)"; Add-AppxPackage -Path $fw.FullName -ErrorAction Continue }
-          Add-AppxPackage -Path .\MuseClone-Red_x64.msix -Verbose
+          Add-AppxPackage -Path .\MuseClone-Red_7.19.0.0_x64.msix -Verbose
       - name: Verifikasi terdaftar + protokol + launch
         shell: pwsh
         run: |
@@ -42,7 +42,6 @@ jobs:
           $pkg | Format-List Name, Version, PackageFamilyName, InstallLocation, Status
           $proto = Get-ItemProperty "HKLM:\SOFTWARE\Classes\hatchred" -ErrorAction SilentlyContinue
           Write-Host "protokol hatchred: $($proto.'(default)')"
-          Get-ChildItem "HKLM:\SOFTWARE\Classes\hatchred\shell\open\command" -ErrorAction SilentlyContinue
           $exe = Join-Path $pkg.InstallLocation "Muse.Root.exe"
           Write-Host "exe: $exe ada=$(Test-Path $exe)"
           Start-Process "explorer.exe" -ArgumentList "shell:AppsFolder\$($pkg.PackageFamilyName)!App"
